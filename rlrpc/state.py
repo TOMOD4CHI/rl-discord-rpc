@@ -265,6 +265,10 @@ class GameState:
             return {"start": _ms(m.started_at)}
         if m.overtime:  # in OT the game clock counts up
             return {"start": _ms(m.clock_at - m.time_left)}
+        if m.time_left <= 0:
+            # No running clock (freeplay, unlimited-time lobbies, or the instant the
+            # match ends). A countdown to "now" renders as a frozen 0:00 on Discord.
+            return {"start": _ms(m.started_at)}
         return {"end": _ms(m.clock_at + m.time_left)}
 
 

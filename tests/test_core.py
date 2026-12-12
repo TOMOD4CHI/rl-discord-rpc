@@ -119,6 +119,8 @@ def test_log_label_wins_for_custom_training_and_freeplay():
         # verbatim from a real Launch.log
         ("[0050.35] Log: LoadMap: Park_P?Game=TAGame.GameInfo_Soccar_TA?GameTags=Freeplay", "Free Play"),
         ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_TrainingEditor_TA", "Custom Training"),
+        # verbatim from a real Launch.log (map swapped to Park_P for the shared assertion)
+        (r"[0280.98] Log: LoadMap: Park_P?Game=TAGame.GameInfo_TrainingEditor_TA?Offline?LoadSave=Downloaded\Temp(1)?Playtest", "Custom Training"),
         ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_GameEditor_Training_TA", "Custom Training"),
     ]:
         st = GameState()
@@ -143,3 +145,12 @@ def test_real_match_with_slow_loading_opponents_never_shows_training():
 def test_soccar_map_without_freeplay_tag_is_not_freeplay():
     assert parse_line("Log: LoadMap: Stadium_P?Game=TAGame.GameInfo_Soccar_TA?GameTags=BotsMedium") == ("Stadium_P", "soccar")
     assert parse_line("Log: LoadMap: TrainStation_Night_P?Game=TAGame.GameInfo_TrainingEditor_TA")[1] == "trainingeditor"
+
+
+def test_zero_clock_shows_elapsed_not_frozen_countdown():
+    st = GameState()
+    st.on_process(True, 0)
+    st.on_event("MatchCreated", {}, 100)
+    st.on_event("UpdateState", upd(0, 0, 0), 100)  # both teams, clock at 0 (unlimited time)
+    st.on_event("UpdateState", upd(0, 0, 0), 160)
+    assert st.activity(160)["timestamps"] == {"start": 100_000}
