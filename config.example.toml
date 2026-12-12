@@ -1,0 +1,25 @@
+# Copy to config.toml and fill in.
+
+# Discord Developer Portal -> New Application (name it "Rocket League") -> Application ID
+discord_client_id = ""
+
+# Your in-game name. Enables "your team" score + personal stats.
+# Leave empty to auto-detect from the camera target (works for most play).
+player_name = ""
+
+show_score = true
+show_personal_stats = true
+
+# Art asset key uploaded under Rich Presence -> Art Assets.
+# Optional extra keys used: "blue", "orange" (small icon for your team).
+large_image = "rocketleague"
+
+# UpdateState packets per second (max 120). 10 is plenty for presence.
+stats_rate = 10
+
+# Optional overrides if auto-detection fails:
+# game_dir = 'C:\Program Files\Epic Games\rocketleague'
+# log_path = 'C:\Users\you\Documents\My Games\Rocket League\TAGame\Logs\Launch.log'
+# stats_port = 49123
+
+debug = false
