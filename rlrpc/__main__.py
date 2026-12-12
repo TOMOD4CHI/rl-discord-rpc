@@ -153,11 +153,39 @@ async def main_async(cfg_path: Path) -> None:
     )
 
 
+def other_instances() -> list[tuple[int, str]]:
+    """Other running copies of this app (any version, python -m rlrpc / run.py / rlrpc.exe).
+
+    Two copies both talking to Discord fight over the presence, and Discord may keep
+    showing the older one's status.
+    """
+    me = psutil.Process()
+    mine = {me.pid} | {p.pid for p in me.parents()}
+    found = []
+    for p in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            if p.info["pid"] in mine:
+                continue
+            name = (p.info.get("name") or "").lower()
+            cmd = " ".join(p.info.get("cmdline") or []).lower()
+            if name.startswith("rlrpc") or ("python" in name and ("-m rlrpc" in cmd or cmd.endswith("run.py"))):
+                found.append((p.info["pid"], " ".join(p.info.get("cmdline") or []) or name))
+        except (psutil.Error, OSError):
+            continue
+    return found
+
+
 def main() -> None:
     cfg_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config.toml")
     raw = load_config(cfg_path)
     logging.basicConfig(level=logging.DEBUG if raw.get("debug") else logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    others = other_instances()
+    if others:
+        for pid, cmd in others:
+            log.error("Already running: PID %d  %s", pid, cmd)
+        sys.exit("Another copy of rlrpc is running and would fight over the Discord presence.\n"
+                 "Stop it first, e.g.:  taskkill /F /PID " + " /PID ".join(str(p) for p, _ in others))
     try:
         asyncio.run(main_async(cfg_path))
     except KeyboardInterrupt:
