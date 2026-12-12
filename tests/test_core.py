@@ -78,7 +78,7 @@ def test_log_fills_training_and_menu_resets_match():
     st = GameState()
     st.on_process(True, 0)
     st.on_log_map(*parse_line("[0012.34] Log: LoadMap: Park_P?Game=TAGame.GameInfo_Tutorial_TA?Freeplay"), 1)
-    assert st.activity(1)["details"] == "Training"
+    assert st.activity(1)["details"] == "Free Play"
     st.on_event("UpdateState", upd(100, 0, 0), 2)
     st.on_log_map("MENU_Main_p", "", 3)
     assert st.activity(3)["details"] == "In menus"
@@ -93,3 +93,45 @@ def test_ini_enable(tmp_path):
     assert (port, changed) == (49200, True)
     assert "PacketSendRate=10" in ini.read_text()
     assert gamepaths.ensure_stats_api_enabled(str(tmp_path), 10) == (49200, False)
+
+
+def solo(arena="Stadium_P"):
+    return {"Players": [{"Name": "Me", "PrimaryId": "a", "TeamNum": 0, "Score": 0}],
+            "Game": {"Teams": [{"TeamNum": 0, "Score": 0}, {"TeamNum": 1, "Score": 0}],
+                     "TimeSeconds": 300, "Arena": arena, "bHasTarget": True,
+                     "Target": {"Name": "Me", "TeamNum": 0}}}
+
+
+def test_freeplay_via_stats_api_is_not_a_1v1_scoreboard():
+    st = GameState()
+    st.on_process(True, 0)
+    st.on_event("MatchCreated", {}, 10)
+    st.on_event("UpdateState", solo(), 10)
+    st.on_event("UpdateState", solo(), 14)
+    a = st.activity(14)
+    assert a["details"] == "Training" and a["state"] == "DFH Stadium"
+    assert "1v1" not in str(a) and "small_text" not in a["assets"] and a["timestamps"] == {"start": 10_000}
+
+
+def test_log_label_wins_for_custom_training_and_freeplay():
+    for line, label in [
+        ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_Tutorial_TA?Freeplay", "Free Play"),
+        ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_TrainingEditor_TA", "Custom Training"),
+        ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_GameEditor_Training_TA", "Custom Training"),
+    ]:
+        st = GameState()
+        st.on_process(True, 0)
+        st.on_log_map(*parse_line(line), 5)
+        st.on_event("UpdateState", solo("Park_P"), 6)
+        a = st.activity(6)  # no grace needed when the log already says training
+        assert (a["details"], a["state"]) == (label, "Beckwith Park"), line
+
+
+def test_real_match_with_slow_loading_opponents_never_shows_training():
+    st = GameState()
+    st.on_process(True, 0)
+    st.on_event("UpdateState", solo(), 10)
+    assert "Training" not in st.activity(11)["details"]  # within grace
+    st.on_event("UpdateState", upd(290, 0, 0), 12)
+    st.on_event("UpdateState", solo(), 20)  # e.g. opponent left mid-match
+    assert st.activity(30)["details"] != "Training"

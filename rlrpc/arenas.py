@@ -26,8 +26,20 @@ ARENAS = {
 MODES = {
     "soccar": "Soccar", "basketball": "Hoops", "hockey": "Snow Day", "items": "Rumble",
     "breakout": "Dropshot", "godball": "Heatseeker", "football": "Gridiron",
-    "knockout": "Knockout Bash", "tutorial": "Training", "replay": "Replay",
+    "knockout": "Knockout Bash", "replay": "Replay",
 }
+
+
+def training_label(kind: str) -> str | None:
+    """Map a Launch.log game-info kind to a training label, or None if it isn't training."""
+    k = kind.lower()
+    if "editor" in k or "training" in k:  # custom training packs (GameInfo_*Editor*/Training*)
+        return "Custom Training"
+    if k == "freeplay":
+        return "Free Play"
+    if k == "tutorial":
+        return "Training"
+    return None
 
 
 def arena_name(raw: str | None) -> str:

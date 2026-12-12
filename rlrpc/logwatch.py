@@ -16,7 +16,7 @@ from typing import AsyncIterator
 log = logging.getLogger(__name__)
 
 LOADMAP_RE = re.compile(r"LoadMap:\s*(?:[^\s?]*[/\\])?([A-Za-z0-9_]+)(\S*)", re.I)
-GAMEINFO_RE = re.compile(r"GameInfo_([A-Za-z]+)_TA", re.I)
+GAMEINFO_RE = re.compile(r"GameInfo_([A-Za-z_]+?)_TA(?![A-Za-z])", re.I)
 
 
 def parse_line(line: str) -> tuple[str, str] | None:
@@ -25,7 +25,11 @@ def parse_line(line: str) -> tuple[str, str] | None:
     if not m:
         return None
     g = GAMEINFO_RE.search(m.group(2)) or GAMEINFO_RE.search(line)
-    return m.group(1), (g.group(1) if g else "")
+    kind = g.group(1).lower() if g else ""
+    # Freeplay loads the tutorial game info with a "?Freeplay"-style option.
+    if kind in ("", "tutorial") and "freeplay" in m.group(2).lower():
+        kind = "freeplay"
+    return m.group(1), kind
 
 
 async def tail_map_loads(path: Path, poll: float = 1.0) -> AsyncIterator[tuple[str, str]]:

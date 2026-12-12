@@ -27,7 +27,7 @@ A BakkesMod plugin could add data such as playlist or MMR, but only while EAC is
 ## What it shows
 
 - `In menus`, with session time
-- `Training · Beckwith Park` (from the log)
+- `Free Play` / `Custom Training` / `Training` with the arena and time spent, and no scoreboard. Training is detected when only one team ever has players (after a 3 s grace period), and the log picks which of the three labels to show.
 - `Watching a replay` (from the log)
 - `2v2 · DFH Stadium` / `Blue 2 – 1`, with a live countdown, `(OT)` counting up in overtime, and the small icon showing `2G 1A 3S · 420 pts`
 - `Won · Blue 3 – 1` for 45 s after the match ends
@@ -36,6 +36,7 @@ A BakkesMod plugin could add data such as playlist or MMR, but only while EAC is
 
 - **Ranked vs Casual and MMR are not shown.** The Stats API does not expose the playlist. The format (`2v2`) comes from the player count.
 - If `player_name` is empty, the app treats the first player the camera follows as "you". Set `player_name` if you often start the app mid-match while spectating.
+- A private match with nobody on the other team also shows as `Training`. That's intentional, since there's no real score to show.
 - The `Launch.log` line formats are not a documented contract. If training or replay detection misses, the app falls back to `In menus`. Set `debug = true` to see which map loads it parses.
 - Discord limits presence updates to about 5 per 20 s. The app sends an update only when something visible changes, or when the clock drifts by more than 5 s.
 

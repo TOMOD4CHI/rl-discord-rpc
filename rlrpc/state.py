@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .arenas import MODES, arena_name, is_menu_map
+from .arenas import MODES, arena_name, is_menu_map, training_label
 
 TEAM_NAMES = {0: "Blue", 1: "Orange"}
 RESULT_LINGER = 45.0  # seconds to show "Won/Lost" before falling back to menus
+SOLO_GRACE = 3.0  # a lobby must stay one-sided this long before we call it training
+                  # (online matches can briefly report only you while others load)
 
 
 @dataclass
@@ -33,6 +35,8 @@ class Match:
     winner: int | None = None
     ended_at: float = 0.0
     started_at: float = 0.0
+    both_sides_seen: bool = False  # latched: opponents ever present => a real match
+    one_sided_since: float | None = None
 
 
 @dataclass
@@ -51,6 +55,7 @@ class GameState:
         self.match: Match | None = None
         self.log_map = ""
         self.log_mode = ""
+        self.log_since = 0.0
         self.session_start = 0.0
         self.stats_connected = False
 
@@ -68,7 +73,7 @@ class GameState:
             self.match = None  # stale; never show a frozen score
 
     def on_log_map(self, map_name: str, mode: str, now: float) -> None:
-        self.log_map, self.log_mode = map_name, mode.lower()
+        self.log_map, self.log_mode, self.log_since = map_name, mode.lower(), now
         if is_menu_map(map_name) and self.match and not self.match.ended:
             self.match = None  # left the match (e.g. quit / disconnect without MatchDestroyed)
 
@@ -144,6 +149,10 @@ class GameState:
                 if p.get("TeamNum") in sizes:
                     sizes[p["TeamNum"]] += 1
             m.team_sizes = sizes
+            if sizes[0] and sizes[1]:
+                m.both_sides_seen, m.one_sided_since = True, None
+            elif m.one_sided_since is None:
+                m.one_sided_since = now
             me = self._find_me(m, players, game)
             if me:
                 m.me, m.my_team = me, me.get("TeamNum")
@@ -180,17 +189,35 @@ class GameState:
             self.match = m = None
 
         if m:
+            label = self._training_label(m, now)
+            if label:
+                return {"details": label, "state": arena_name(m.arena or self.log_map),
+                        "timestamps": {"start": _ms(min(m.started_at, self.log_since or m.started_at))},
+                        "assets": assets}
             return self._match_activity(m, assets, now)
 
         mode = self.log_mode
         if self.log_map and not is_menu_map(self.log_map):
-            if mode == "tutorial":
-                return {"details": "Training", "state": arena_name(self.log_map),
-                        "timestamps": {"start": _ms(self.session_start)}, "assets": assets}
+            label = training_label(mode)
+            if label:
+                return {"details": label, "state": arena_name(self.log_map),
+                        "timestamps": {"start": _ms(self.log_since)}, "assets": assets}
             if mode == "replay":
                 return {"details": "Watching a replay",
                         "timestamps": {"start": _ms(self.session_start)}, "assets": assets}
         return {"details": "In menus", "timestamps": {"start": _ms(self.session_start)}, "assets": assets}
+
+    def _training_label(self, m: Match, now: float) -> str | None:
+        """Freeplay / custom training also emit Stats API events. Tell them apart from matches."""
+        if m.both_sides_seen:
+            return None
+        in_game_map = self.log_map and not is_menu_map(self.log_map)
+        label = training_label(self.log_mode) if in_game_map else None
+        if label:
+            return label
+        if m.one_sided_since is not None and now - m.one_sided_since >= SOLO_GRACE:
+            return "Training"  # nobody on the other team: freeplay, a pack, or a solo private lobby
+        return None
 
     def _match_activity(self, m: Match, assets: dict, now: float) -> dict:
         size = max(m.team_sizes.values()) if m.team_sizes else 0
