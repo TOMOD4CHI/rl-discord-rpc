@@ -26,8 +26,12 @@ def parse_line(line: str) -> tuple[str, str] | None:
         return None
     g = GAMEINFO_RE.search(m.group(2)) or GAMEINFO_RE.search(line)
     kind = g.group(1).lower() if g else ""
-    # Freeplay loads the tutorial game info with a "?Freeplay"-style option.
-    if kind in ("", "tutorial") and "freeplay" in m.group(2).lower():
+    # Freeplay loads the normal Soccar game info and marks itself with an option:
+    #   LoadMap: EuroStadium_Night_P?Game=TAGame.GameInfo_Soccar_TA?GameTags=Freeplay
+    # Custom training packs use their own game info (GameInfo_TrainingEditor_TA).
+    opts = m.group(2).lower()
+    tags = re.search(r"[?&]gametags=([^?&\s]*)", opts)
+    if (tags and "freeplay" in tags.group(1)) or (kind in ("", "tutorial") and "freeplay" in opts):
         kind = "freeplay"
     return m.group(1), kind
 

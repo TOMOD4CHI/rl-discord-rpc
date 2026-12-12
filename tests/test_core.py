@@ -116,6 +116,8 @@ def test_freeplay_via_stats_api_is_not_a_1v1_scoreboard():
 def test_log_label_wins_for_custom_training_and_freeplay():
     for line, label in [
         ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_Tutorial_TA?Freeplay", "Free Play"),
+        # verbatim from a real Launch.log
+        ("[0050.35] Log: LoadMap: Park_P?Game=TAGame.GameInfo_Soccar_TA?GameTags=Freeplay", "Free Play"),
         ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_TrainingEditor_TA", "Custom Training"),
         ("Log: LoadMap: Park_P?Game=TAGame.GameInfo_GameEditor_Training_TA", "Custom Training"),
     ]:
@@ -131,7 +133,13 @@ def test_real_match_with_slow_loading_opponents_never_shows_training():
     st = GameState()
     st.on_process(True, 0)
     st.on_event("UpdateState", solo(), 10)
-    assert "Training" not in st.activity(11)["details"]  # within grace
+    a = st.activity(11)  # within grace: neither training nor a fake 1v1 scoreboard
+    assert a["details"] == "Loading in" and "state" in a and "–" not in a["state"]
     st.on_event("UpdateState", upd(290, 0, 0), 12)
     st.on_event("UpdateState", solo(), 20)  # e.g. opponent left mid-match
     assert st.activity(30)["details"] != "Training"
+
+
+def test_soccar_map_without_freeplay_tag_is_not_freeplay():
+    assert parse_line("Log: LoadMap: Stadium_P?Game=TAGame.GameInfo_Soccar_TA?GameTags=BotsMedium") == ("Stadium_P", "soccar")
+    assert parse_line("Log: LoadMap: TrainStation_Night_P?Game=TAGame.GameInfo_TrainingEditor_TA")[1] == "trainingeditor"

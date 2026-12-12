@@ -194,6 +194,11 @@ class GameState:
                 return {"details": label, "state": arena_name(m.arena or self.log_map),
                         "timestamps": {"start": _ms(min(m.started_at, self.log_since or m.started_at))},
                         "assets": assets}
+            if not m.both_sides_seen and m.one_sided_since is not None:
+                # Inside the grace window: opponents may still be loading. Show
+                # where we are, but no score or format until it's a real match.
+                return {"details": "Loading in", "state": arena_name(m.arena or self.log_map),
+                        "timestamps": {"start": _ms(m.started_at)}, "assets": assets}
             return self._match_activity(m, assets, now)
 
         mode = self.log_mode
@@ -220,7 +225,9 @@ class GameState:
         return None
 
     def _match_activity(self, m: Match, assets: dict, now: float) -> dict:
-        size = max(m.team_sizes.values()) if m.team_sizes else 0
+        # Only claim a format ("2v2") once both teams have players; a one-sided
+        # lobby is either still loading or a solo lobby, never a "1v1".
+        size = max(m.team_sizes.values()) if m.both_sides_seen else 0
         mode = MODES.get(self.log_mode, "")
         fmt = f"{size}v{size}" if size else ""
         details = " · ".join(x for x in (fmt, mode if mode and mode != "Soccar" else "", arena_name(m.arena)) if x) or "In a match"

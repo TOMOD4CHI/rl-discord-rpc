@@ -27,7 +27,7 @@ A BakkesMod plugin could add data such as playlist or MMR, but only while EAC is
 ## What it shows
 
 - `In menus`, with session time
-- `Free Play` / `Custom Training` / `Training` with the arena and time spent, and no scoreboard. Training is detected when only one team ever has players (after a 3 s grace period), and the log picks which of the three labels to show.
+- `Free Play` / `Custom Training` / `Training` with the arena and time spent, and no scoreboard. The log identifies free play (`GameTags=Freeplay`) and custom training (`GameInfo_TrainingEditor_TA`) straight away. Otherwise, a lobby where only one team ever has players becomes `Training` after 3 s, and shows `Loading in` with no score until then.
 - `Watching a replay` (from the log)
 - `2v2 · DFH Stadium` / `Blue 2 – 1`, with a live countdown, `(OT)` counting up in overtime, and the small icon showing `2G 1A 3S · 420 pts`
 - `Won · Blue 3 – 1` for 45 s after the match ends
