@@ -129,6 +129,7 @@ async def main_async(cfg_path: Path) -> None:
     raw = load_config(cfg_path)
     client_id = str(raw.get("discord_client_id", "")).strip()
     if not client_id:
+        log.error("discord_client_id is not set in %s", cfg_path)
         sys.exit(f"Set discord_client_id in {cfg_path} (see README).")
 
     port, changed = gamepaths.ensure_stats_api_enabled(raw.get("game_dir", ""), int(raw.get("stats_rate", 10)))
@@ -175,15 +176,43 @@ def other_instances() -> list[tuple[int, str]]:
     return found
 
 
-def main() -> None:
-    cfg_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config.toml")
-    raw = load_config(cfg_path)
+def default_config_path() -> Path:
+    """config.toml in the current folder, else next to the exe / project, so a
+    startup shortcut works whatever its "Start in" folder is."""
+    cands = [Path.cwd() / "config.toml"]
+    if getattr(sys, "frozen", False):
+        cands.append(Path(sys.executable).resolve().parent / "config.toml")
+    cands.append(Path(__file__).resolve().parent.parent / "config.toml")
+    return next((c for c in cands if c.exists()), cands[0])
+
+
+def setup_logging(raw: dict, cfg_path: Path) -> None:
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+    handlers: list[logging.Handler] = []
+    if sys.stderr is not None:  # None under pythonw (no console)
+        handlers.append(logging.StreamHandler())
+    log_file = raw.get("log_file") or ("" if sys.stderr is not None else "rlrpc.log")
+    if log_file:
+        from logging.handlers import RotatingFileHandler
+        path = Path(log_file)
+        if not path.is_absolute():
+            path = cfg_path.resolve().parent / path
+        handlers.append(RotatingFileHandler(path, maxBytes=1_000_000, backupCount=2, encoding="utf-8"))
+    for h in handlers:
+        h.setFormatter(fmt)
     logging.basicConfig(level=logging.DEBUG if raw.get("debug") else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+                        handlers=handlers or [logging.NullHandler()])
+
+
+def main() -> None:
+    cfg_path = Path(sys.argv[1]) if len(sys.argv) > 1 else default_config_path()
+    raw = load_config(cfg_path)
+    setup_logging(raw, cfg_path)
     others = other_instances()
     if others:
         for pid, cmd in others:
             log.error("Already running: PID %d  %s", pid, cmd)
+        log.error("Another copy of rlrpc is running; exiting.")
         sys.exit("Another copy of rlrpc is running and would fight over the Discord presence.\n"
                  "Stop it first, e.g.:  taskkill /F /PID " + " /PID ".join(str(p) for p, _ in others))
     try:

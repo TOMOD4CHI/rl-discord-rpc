@@ -22,7 +22,10 @@ A BakkesMod plugin could add data such as playlist or MMR, but only while EAC is
 3. Copy `config.example.toml` to `config.toml` and set `discord_client_id`. Setting `player_name` is optional.
 4. Run `python -m rlrpc`. On the first run it sets `PacketSendRate` in `TAGame/Config/DefaultStatsAPI.ini` (or `TAStatsAPI.ini`). **Restart Rocket League once** after that.
    If the install folder is under Program Files and needs admin rights, the app tells you. Set `PacketSendRate=10` in that file by hand.
-5. To start it automatically, put a shortcut to `pythonw -m rlrpc` in `shell:startup`, or build an exe with `pyinstaller -F -w -n rlrpc run.py` (put `config.toml` next to the exe).
+5. **Start with Windows (recommended):** run
+   `powershell -ExecutionPolicy Bypass -File tools\install-startup.ps1`.
+   This runs the app hidden at logon (`pythonw`). It idles until `RocketLeague.exe` appears, so it works with any launcher: Steam, Epic, Slipstream or `-noeac`. With no console, logs go to `rlrpc.log` next to `config.toml`. Run the script again with `-Remove` to uninstall.
+   To build an exe instead, run `pyinstaller -F -w -n rlrpc run.py` and put `config.toml` next to it.
 
 ## What it shows
 

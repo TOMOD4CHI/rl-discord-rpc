@@ -22,4 +22,8 @@ stats_rate = 10
 # log_path = 'C:\Users\you\Documents\My Games\Rocket League\TAGame\Logs\Launch.log'
 # stats_port = 49123
 
+# Log to a file (relative paths are next to config.toml). When run with pythonw
+# (no console) it defaults to rlrpc.log, so hidden runs still leave a trace.
+# log_file = "rlrpc.log"
+
 debug = false

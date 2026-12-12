@@ -5,3 +5,4 @@ config.toml
 build/
 dist/
 *.spec
+rlrpc.log*
