@@ -56,6 +56,7 @@ async def watch_process(st: GameState, poll: float = 3.0) -> None:
 
 async def watch_stats(st: GameState, port: int) -> None:
     backoff = 2.0
+    last_lobby = None
     while True:
         if not st.running:
             await asyncio.sleep(2)
@@ -66,6 +67,11 @@ async def watch_stats(st: GameState, port: int) -> None:
                     st.on_stats_connection(True)
                     backoff = 2.0
                 st.on_event(name, data, time.time())
+                if name == "UpdateState" and log.isEnabledFor(logging.DEBUG):
+                    lobby = sorted((p.get("TeamNum"), p.get("Name")) for p in data.get("Players") or [])
+                    if lobby != last_lobby:
+                        log.debug("lobby (team, name): %s", lobby)
+                        last_lobby = lobby
         except OSError as e:
             log.debug("Stats API unavailable: %s", e)
         if st.stats_connected:

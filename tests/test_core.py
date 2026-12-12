@@ -154,3 +154,15 @@ def test_zero_clock_shows_elapsed_not_frozen_countdown():
     st.on_event("UpdateState", upd(0, 0, 0), 100)  # both teams, clock at 0 (unlimited time)
     st.on_event("UpdateState", upd(0, 0, 0), 160)
     assert st.activity(160)["timestamps"] == {"start": 100_000}
+
+
+def test_custom_training_with_players_on_both_teams_stays_training():
+    st = GameState()
+    st.on_process(True, 0)
+    st.on_log_map(*parse_line(r"[0280.98] Log: LoadMap: cs_p?Game=TAGame.GameInfo_TrainingEditor_TA?Offline?LoadSave=Downloaded\Temp(1)?Playtest"), 5)
+    st.on_event("UpdateState", upd(0, 0, 0), 6)  # Stats API reports someone on each team
+    a = st.activity(6)
+    assert a["details"] == "Custom Training" and "–" not in a["state"] and "small_text" not in a["assets"]
+    st.on_log_map("MENU_Main_p", "", 20)  # back to menus: a following real match is a match again
+    st.on_event("UpdateState", upd(290, 1, 0), 30)
+    assert st.activity(30)["details"].startswith("1v1")

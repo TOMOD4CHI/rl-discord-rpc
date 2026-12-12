@@ -213,13 +213,18 @@ class GameState:
         return {"details": "In menus", "timestamps": {"start": _ms(self.session_start)}, "assets": assets}
 
     def _training_label(self, m: Match, now: float) -> str | None:
-        """Freeplay / custom training also emit Stats API events. Tell them apart from matches."""
-        if m.both_sides_seen:
-            return None
+        """Freeplay / custom training also emit Stats API events. Tell them apart from matches.
+
+        A training game info in Launch.log is definitive and wins outright: custom
+        training packs can report players on both teams, so the player-count
+        heuristic below is only a fallback when the log says nothing.
+        """
         in_game_map = self.log_map and not is_menu_map(self.log_map)
         label = training_label(self.log_mode) if in_game_map else None
         if label:
             return label
+        if m.both_sides_seen:
+            return None
         if m.one_sided_since is not None and now - m.one_sided_since >= SOLO_GRACE:
             return "Training"  # nobody on the other team: freeplay, a pack, or a solo private lobby
         return None
